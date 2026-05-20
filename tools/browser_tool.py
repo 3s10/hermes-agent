@@ -111,6 +111,11 @@ try:
 except ImportError:
     _is_camofox_mode = lambda: False  # noqa: E731
 
+try:
+    from tools import browser_cloakbrowser as _cloakbrowser
+except Exception:
+    _cloakbrowser = None
+
 logger = logging.getLogger(__name__)
 
 # Standard PATH entries for environments with minimal PATH (e.g. systemd services).
@@ -1621,6 +1626,9 @@ BROWSER_TOOL_SCHEMAS = [
 # ============================================================================
 
 def _create_local_session(task_id: str) -> Dict[str, str]:
+    if _cloakbrowser is not None and _cloakbrowser.is_cloakbrowser_enabled():
+        cdp_url = _cloakbrowser.cloakbrowser_ensure(task_id)
+        return _create_cdp_session(task_id, cdp_url)
     import uuid
     session_name = f"h_{uuid.uuid4().hex[:10]}"
     logger.info("Created local browser session %s for task %s",
@@ -3448,6 +3456,12 @@ def _cleanup_single_browser_session(task_id: str) -> None:
     else:
         logger.debug("No active session found for task_id: %s", task_id)
 
+    if _cloakbrowser is not None:
+        try:
+            _cloakbrowser.cloakbrowser_close(task_id)
+        except Exception as e:
+            logger.debug("CloakBrowser cleanup for task %s: %s", task_id, e)
+
 
 def cleanup_all_browsers() -> None:
     """
@@ -3480,6 +3494,12 @@ def cleanup_all_browsers() -> None:
     _cached_chromium_installed = None
     _cached_browser_engine = None
     _browser_engine_resolved = False
+
+    if _cloakbrowser is not None:
+        try:
+            _cloakbrowser.cloakbrowser_close_all()
+        except Exception as e:
+            logger.debug("CloakBrowser global cleanup: %s", e)
 
 # ============================================================================
 # Requirements Check
